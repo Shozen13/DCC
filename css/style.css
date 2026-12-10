@@ -190,6 +190,10 @@ body.dead-lock #cloud-save-as-new-btn { pointer-events:auto; opacity:1; }
 .formula-line { font-size:.95rem; color:var(--text); margin:2px 0 10px; }
 .mana-bar { height:26px; background:#2b2b2b; border-radius:4px; margin:8px 0; overflow:hidden; }
 #mana-fill { height:100%; background:var(--teal); width:0%; }
+/* Mana type-in (?v=56): the mana number is clickable; the inline input
+ * matches the surrounding text and stays centered in the mana row. */
+#mana-text { cursor:pointer; }
+#mana-text input { width:4em; text-align:center; font:inherit; color:var(--text); background:#0a0a0a; border:1px solid var(--teal); border-radius:4px; padding:0 2px; }
 details.card summary { cursor:pointer; font-weight:bold; font-size:1.05rem; margin-bottom:2px; }
 details.card summary::-webkit-details-marker { color:var(--teal); }
 

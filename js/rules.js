@@ -153,6 +153,29 @@
     return Math.max(1, Math.floor(c / 2));
   }
 
+  /* Mana spend on cast (?v=56, Antony 2026-12-08): casting a spell
+   * costs its shown mana cost. spendMana(current, cost) -> { blocked,
+   * remaining }: a non-numeric, zero or negative cost spends nothing;
+   * otherwise the cast is blocked when current < cost, and deducts
+   * exactly cost when it can. */
+  function spendMana(current, cost) {
+    var c = parseInt(cost, 10);
+    var cur = parseInt(current, 10) || 0;
+    if (isNaN(c) || c <= 0) return { blocked: false, remaining: cur };
+    if (cur < c) return { blocked: true, remaining: cur };
+    return { blocked: false, remaining: cur - c };
+  }
+
+  /* Mana type-in (?v=56, Antony 2026-12-08): the player types the new
+   * current mana. Returns the value clamped to 0..maxMana, or null
+   * when the text is not a number (caller cancels, keeps the old
+   * value). */
+  function clampManaInput(value, maxMana) {
+    var v = parseInt(value, 10);
+    if (isNaN(v)) return null;
+    return Math.max(0, Math.min(maxMana, v));
+  }
+
   function evadeString(dexMod, evadeDiceCount, buffs, gear) {
     var total = dexMod + buffs + gear;
     var dice = evadeDiceCount > 0 ? evadeDiceCount + 'd4' : '';
@@ -1457,6 +1480,7 @@
     getModifier: getModifier, derivedBase: derivedBase, displayedBase: displayedBase, ownBaseForDisplayed: ownBaseForDisplayed, statTotal: statTotal,
     strFactorFor: strFactorFor, aspectStr: aspectStr,
     scaledManaCost: scaledManaCost,
+    spendMana: spendMana, clampManaInput: clampManaInput,
     ownEnhForTotal: ownEnhForTotal,
     statCapFor: statCapFor, statBank: statBank,
     maxHpSlots: maxHpSlots, totalHp: totalHp, maxMana: maxMana,

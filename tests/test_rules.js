@@ -103,6 +103,28 @@ eq(R.scaledManaCost(1, 'Lajabless', 'night'), 2, 'night: 1 mana -> 2');
 eq(R.scaledManaCost(5, 'Human', 'night'), 5, 'Human mana cost never scales');
 eq(R.scaledManaCost('5', 'Lajabless', 'day'), 2, 'string mana cost scales too');
 eq(R.scaledManaCost('None', 'Lajabless', 'day'), 'None', 'non-numeric mana cost passes through');
+// Mana on cast (?v=56): spendMana(current, cost) -> { blocked, remaining }
+eq(R.spendMana(50, 5), { blocked: false, remaining: 45 }, 'v56: 50 mana, 5 cost -> 45');
+eq(R.spendMana(50, 45), { blocked: false, remaining: 5 }, 'v56: 50 mana, 45 cost -> 5');
+eq(R.spendMana(50, 50), { blocked: false, remaining: 0 }, 'v56: exact cost spends to 0');
+eq(R.spendMana(3, 5), { blocked: true, remaining: 3 }, 'v56: 3 mana, 5 cost -> blocked, stays 3');
+eq(R.spendMana(0, 5), { blocked: true, remaining: 0 }, 'v56: 0 mana -> blocked');
+eq(R.spendMana(50, 0), { blocked: false, remaining: 50 }, 'v56: 0 cost spends nothing');
+eq(R.spendMana(50, null), { blocked: false, remaining: 50 }, 'v56: null cost (no mana_cost) spends nothing');
+eq(R.spendMana(50, 'None'), { blocked: false, remaining: 50 }, 'v56: non-numeric cost spends nothing');
+eq(R.spendMana(50, '45'), { blocked: false, remaining: 5 }, 'v56: string cost spends');
+eq(R.spendMana(22, 22), { blocked: false, remaining: 0 }, 'v56: Lajabless day Fireball 22 from 22 -> 0');
+eq(R.spendMana(90, 90), { blocked: false, remaining: 0 }, 'v56: Lajabless night Fireball 90 from 90 -> 0');
+eq(R.spendMana(89, 90), { blocked: true, remaining: 89 }, 'v56: 89 mana, 90 cost -> blocked');
+// Mana type-in (?v=56): clampManaInput(value, maxMana) -> clamped int or null
+eq(R.clampManaInput('37', 50), 37, 'v56: type 37 of max 50 -> 37');
+eq(R.clampManaInput('999', 50), 50, 'v56: type 999 clamps to max 50');
+eq(R.clampManaInput('-5', 50), 0, 'v56: type -5 clamps to 0');
+eq(R.clampManaInput('0', 50), 0, 'v56: type 0 -> 0');
+eq(R.clampManaInput('50', 50), 50, 'v56: type max -> max');
+eq(R.clampManaInput('abc', 50), null, 'v56: non-numeric text -> null (cancel)');
+eq(R.clampManaInput('', 50), null, 'v56: empty text -> null (cancel)');
+eq(R.clampManaInput('37.5', 50), 37, 'v56: decimal truncates to 37');
 eq(R.statCapFor('Hobgoblin', '', 'cha'), 10, 'Hobgoblin CHA cap');
 eq(R.statCapFor('Pocket Kuma', '', 'str'), 10, 'Pocket Kuma STR cap');
 eq(R.statCapFor('Human', '', 'cha'), null, 'no cap for Human');

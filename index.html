@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dungeon Crawler World - Earth</title>
 <link rel="icon" type="image/png" href="Zev_icon.png">
-<link rel="stylesheet" href="css/style.css?v=55">
+<link rel="stylesheet" href="css/style.css?v=56">
 </head>
 <body>
 <div class="bg-slider"><div class="bg-track" id="bgTrack"></div></div>
@@ -139,13 +139,14 @@
           <button type="button" id="hp-plus">+1 slot</button>
           <button type="button" id="hp-full">Full HP</button>
         </div>
-        <div class="mana-row"><strong>Mana</strong> <span id="mana-text"></span></div>
+        <div class="mana-row"><strong>Mana</strong> <span id="mana-text" title="Click to type a new mana value"></span></div>
         <div class="mana-bar"><div id="mana-fill"></div></div>
         <div class="btn-row">
           <button type="button" id="mana-minus">−1</button>
           <button type="button" id="mana-plus">+1</button>
           <button type="button" id="mana-full">Full Mana</button>
         </div>
+        <p class="hint">Tap the mana number above to type a new value.</p>
         <p><strong>Evade:</strong> <span id="evade-disp"></span></p>
         <p class="formula-line" id="evade-sub"></p>
         <p><strong>Damage Resistance:</strong> <span id="dr-disp"></span></p>
@@ -810,10 +811,10 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/rules.js?v=55"></script>
-<script src="js/convert.js?v=55"></script>
-<script src="js/app.js?v=55"></script>
-<script src="js/wizard.js?v=55"></script>
-<script src="js/cloud.js?v=55"></script>
+<script src="js/rules.js?v=56"></script>
+<script src="js/convert.js?v=56"></script>
+<script src="js/app.js?v=56"></script>
+<script src="js/wizard.js?v=56"></script>
+<script src="js/cloud.js?v=56"></script>
 </body>
 </html>

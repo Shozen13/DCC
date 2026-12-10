@@ -1002,8 +1002,45 @@
     state.prevMaxMana = maxMana;
     if (state.manaCurrent > maxMana) state.manaCurrent = maxMana;
     if (state.manaCurrent < 0) state.manaCurrent = 0;
-    $('mana-text').textContent = state.manaCurrent + ' / ' + maxMana + ' Mana';
-    $('mana-fill').style.width = (maxMana ? Math.round(state.manaCurrent / maxMana * 100) : 0) + '%';
+    /* Mana line (?v=56): the text + fill update lives in renderManaLine
+     * so a mana change made from another tab (a spell cast, a potion)
+     * can refresh the display without a full vitals render — renderAll
+     * only renders the active tab, so the vitals panel would otherwise
+     * show the stale number until the player switched back. While the
+     * player is typing a new value, the input is re-created here with
+     * the in-progress text instead, and renderManaLine leaves it alone. */
+    var manaTextEl = $('mana-text');
+    if (editingMana) {
+      /* If the player was typing in the input, keep the focus (and the
+       * caret at the end) across the rebuild. */
+      var manaHadFocus = document.activeElement && document.activeElement.id === 'mana-edit';
+      manaSuppressBlur = true;
+      manaTextEl.innerHTML = '';
+      var manaInp = document.createElement('input');
+      manaInp.type = 'number';
+      manaInp.id = 'mana-edit';
+      manaInp.value = editingManaValue;
+      manaInp.setAttribute('aria-label', 'Set current mana');
+      manaInp.addEventListener('input', function () { editingManaValue = manaInp.value; });
+      manaInp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); manaEditCommit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); manaEditCancel(); }
+      });
+      /* Blur commits — EXCEPT blurs caused by a re-render removing the
+       * input (renderAll mid-edit): the flag is set while renderVitals
+       * rebuilds the input, and the contains check covers a blur that
+       * fires after the old input is already detached. Without this,
+       * the rebuild would save early and leave a stale input behind
+       * with editingMana false. */
+      manaInp.addEventListener('blur', function () { if (manaSuppressBlur || !document.body.contains(manaInp)) return; manaEditCommit(); });
+      manaTextEl.appendChild(manaInp);
+      var manaMaxEl = document.createElement('span');
+      manaMaxEl.textContent = ' / ' + maxMana + ' Mana';
+      manaTextEl.appendChild(manaMaxEl);
+      manaSuppressBlur = false;
+      if (manaHadFocus) { manaInp.focus(); try { manaInp.setSelectionRange(manaInp.value.length, manaInp.value.length); } catch (e) {} }
+    }
+    renderManaLine();
     var evadeDice = R.evadeDiceCount(raceEntry(), classEntry());
     var gearEvade = equippedBonuses().evade;
     var skillEvade = skillEvadeTotal();
@@ -2859,6 +2896,14 @@
 
   /* ---------------- dice + rest ---------------- */
   var lastRollText = '';
+  /* Mana type-in (?v=56): while the player is typing a new current
+   * mana, renderVitals re-renders the input (not the plain text) so a
+   * renderAll mid-edit keeps the typed value. */
+  var editingMana = false;
+  var editingManaValue = '';
+  /* While renderVitals rebuilds the mana input, blurs caused by that
+   * rebuild must not commit (see the blur handler below). */
+  var manaSuppressBlur = false;
   function showRoll(text) {
     lastRollText = text;
     var el = $('roll-result');
@@ -2894,6 +2939,44 @@
     } else {
       showRoll(label + ': d20 + ' + mod + ' = ' + die + ' + ' + mod + ' = ' + (die + mod));
     }
+  }
+  /* Mana line (?v=56): refreshes the mana text + fill directly. The
+   * elements live in the Vitals panel, which exists in the DOM on every
+   * tab, so a mana change made from another tab can update the display
+   * without a full vitals render. Skips the text while the player is
+   * typing (editingMana) so it never wipes the input. */
+  function renderManaLine() {
+    var maxMana = R.maxMana(computeStats().int.total);
+    var el = $('mana-text');
+    if (el && !editingMana) el.textContent = state.manaCurrent + ' / ' + maxMana + ' Mana';
+    var fill = $('mana-fill');
+    if (fill) fill.style.width = (maxMana ? Math.round(state.manaCurrent / maxMana * 100) : 0) + '%';
+  }
+  /* Mana type-in (?v=56, Antony 2026-12-08): tapping the mana number
+   * turns it into an inline input showing the current value. Enter or
+   * blur saves the typed value, clamped to 0..maxMana; Escape cancels
+   * without saving. Non-numeric text cancels too (keeps the old
+   * value). The −1 / +1 / Full Mana buttons are unchanged. */
+  function manaEditStart() {
+    if (editingMana) { var ex = $('mana-edit'); if (ex) { ex.focus(); ex.select(); } return; }
+    editingMana = true;
+    editingManaValue = String(state.manaCurrent);
+    renderAll();
+    var inp = $('mana-edit');
+    if (inp) { inp.focus(); inp.select(); }
+  }
+  function manaEditCommit() {
+    if (!editingMana) return;
+    var maxMana = R.maxMana(computeStats().int.total);
+    var v = R.clampManaInput(editingManaValue, maxMana);
+    editingMana = false;
+    if (v !== null) { state.manaCurrent = v; saveSoon(); }
+    renderAll();
+  }
+  function manaEditCancel() {
+    if (!editingMana) return;
+    editingMana = false;
+    renderAll();
   }
   function doRest(type, label) {
     var maxMana = R.maxMana(computeStats().int.total);
@@ -3368,7 +3451,7 @@
         }
         if (pk === 'manaFull') {
           var maxM = R.maxMana(computeStats().int.total);
-          openUseConfirm('Use ' + it.name, '<p><strong>Fully restores Mana (' + state.manaCurrent + ' → ' + maxM + ').</strong>' + qtyNote + '</p>', '', function () { state.manaCurrent = maxM; done(); });
+          openUseConfirm('Use ' + it.name, '<p><strong>Fully restores Mana (' + state.manaCurrent + ' → ' + maxM + ').</strong>' + qtyNote + '</p>', '', function () { state.manaCurrent = maxM; renderManaLine(); done(); });
           return;
         }
         if (pk === 'manaOverTime') {
@@ -3443,8 +3526,28 @@
       var list = kind === 'spell' ? state.spells : state.skills;
       var card = list.find(function (c) { return c.id === id; });
       if (!card) return;
-      var stats = computeStats();
       var lib = findLib(card.name);
+      /* Mana on cast (?v=56, Antony 2026-12-08): casting a spell costs
+       * its shown mana cost (shownManaCost — Lajabless day/night
+       * scaling from ?v=55; spells with no mana_cost in the data cost
+       * 0). The mana is spent to cast whether the roll succeeds or
+       * fails, so deduct here, before rolling. Insufficient mana
+       * BLOCKS the cast: no roll, no deduction. Only kind 'spell'
+       * deducts — skill rolls, Level Up rolls (rollLevelUp, a separate
+       * function) and scroll casts (useConsumable, a separate flow)
+       * never do. All three roll entry points (Hotlist, card, Attacks
+       * tab) come through here, so a cast deducts exactly once. */
+      if (kind === 'spell') {
+        var cost = shownManaCost(lib ? lib.mana_cost : null);
+        var spend = R.spendMana(state.manaCurrent, cost);
+        if (spend.blocked) {
+          showRoll('Not enough mana to cast ' + card.name + ' — needs ' + parseInt(cost, 10) + ', you have ' + state.manaCurrent + '.');
+          return;
+        }
+        state.manaCurrent = spend.remaining;
+        saveSoon(); renderManaLine();
+      }
+      var stats = computeStats();
       // ?v=54: a card whose stat was explicitly overridden rolls with the
       // chosen stat's modifier. Untouched cards keep exactly the old
       // rule — a library entry with no stat rolls with no modifier.
@@ -3713,6 +3816,7 @@
     click('mana-minus', function () { state.manaCurrent = Math.max(0, state.manaCurrent - 1); saveSoon(); renderAll(); });
     click('mana-plus', function () { state.manaCurrent = state.manaCurrent + 1; saveSoon(); renderAll(); });
     click('mana-full', function () { state.manaCurrent = R.maxMana(computeStats().int.total); saveSoon(); renderAll(); });
+    click('mana-text', function (e) { if (e.target && e.target.id === 'mana-edit') return; manaEditStart(); });
     click('rest-short', function () { doRest('short', 'Short Rest'); });
     click('rest-long', function () { doRest('long', 'Long Rest'); });
     click('rest-fullday', function () { doRest('fullday', "Full Day's Rest"); });
