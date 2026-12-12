@@ -54,7 +54,7 @@
       buffs: [], debuffs: [], hotlist: [],
       skills: [], spells: [], attacks: [], items: [], pendingDamage: null,
       story: { quests: [], journal: [], pets: [], mounts: [], sponsors: [], faith: { deity: '', tier: 'none', looted: 0, streak: 0, missed: 0, offerings: [], tithes: [] }, crafting: [], bio: { appearance: '', personality: '', backstory: '', pastTrauma: '', looseEnds: '', regrets: '', notes: '', clubs: [] } },
-      raceClassApplied: [], raceClassChoices: {}, raceClassMoveApplied: null, raceClassConfirmed: false, backgrounds: null, cardOpen: {},
+      raceClassApplied: [], raceClassChoices: {}, raceClassMoveApplied: null, raceClassConfirmed: false, backgrounds: null, cardOpen: {}, itemOpen: {},
       loadouts: [{ id: 'loadout-1', name: 'Loadout 1', placements: {} }, { id: 'loadout-2', name: 'Loadout 2', placements: {} }],
       activeLoadoutId: null,
       activeTab: 'vitals'
@@ -1890,9 +1890,7 @@
       + '<label>Amount <input type="number" value="' + num(b.amount, 0) + '" onchange="DCC.setBonusAmount(\'' + item.id + '\',' + bi + ',this.value)"></label>'
       + '<button type="button" onclick="DCC.delBonus(\'' + item.id + '\',' + bi + ')">Remove bonus</button></div>';
   }
-  function kindLabel(kind) {
-    return kind === 'gear' ? 'Gear' : kind === 'consumable' ? 'Consumable' : kind === 'coupon' ? 'Coupon' : 'Material/Misc';
-  }
+  function kindLabel(kind) { return R.itemKindLabel(kind); }
   function bonusSummary(it) {
     return (it.bonuses || []).map(function (b) {
       if (b.type === 'stat') return '+' + num(b.amount, 0) + ' ' + String(b.stat || 'str').toUpperCase();
@@ -1927,21 +1925,35 @@
     }
     return html;
   }
+  /* Inventory item card (?v=57, Antony 2026-12-11): a collapsible
+   * <details> card mirroring the skill/spell cards, collapsed by
+   * default (state.itemOpen; absent = closed). The summary carries
+   * the scan line (name, qty, EQUIPPED badge, kind · slot/subtype
+   * meta) plus the Use / Equip / Unequip button, so an item can be
+   * used in play without expanding it; the button click cancels the
+   * toggle (preventDefault) so acting never opens or closes the
+   * card. The full editor (effect, fields, Delete, rulebook box,
+   * bonuses) is the expanded body. New items arrive collapsed —
+   * no add path sets itemOpen. */
   function itemHtml(it) {
     var lib = null;
     if (cache.items) {
       var n = R.normName(it.name);
       lib = cache.items.find(function (e) { return R.normName(e.name) === n; }) || null;
     }
-    var meta = kindLabel(it.kind)
-      + (it.kind === 'gear' && it.slot ? ' · ' + it.slot : '')
-      + (it.kind === 'gear' && !it.slot ? ' · No slot assigned' : '')
-      + (it.kind === 'consumable' && it.subtype ? ' · ' + it.subtype : '')
-      + ((it.kind === 'coupon' || it.kind === 'material') && it.subtype ? ' · ' + it.subtype : '');
     var kindOpts = [['gear', 'Gear'], ['consumable', 'Consumable'], ['coupon', 'Coupon'], ['material', 'Material/Misc']];
-    var html = '<div class="card"><h4>' + esc(it.name) + ((it.kind === 'consumable' || it.kind === 'material') ? ' ×' + getQty(it) : '') + (it.equipped ? ' — EQUIPPED' + (it.placement ? ' (' + it.placement + ')' : '') : '') + '</h4>'
+    var open = !!(state.itemOpen && state.itemOpen[it.id]);
+    var act = 'event.preventDefault();event.stopPropagation();';
+    var actionBtn = it.kind === 'gear'
+      ? (it.equipped
+        ? '<button type="button" onclick="' + act + 'DCC.setEquipped(\'' + it.id + '\',false)">Unequip</button>'
+        : '<button type="button" onclick="' + act + 'DCC.setEquipped(\'' + it.id + '\',true)">Equip</button>')
+      : (it.kind === 'consumable'
+        ? '<button type="button" onclick="' + act + 'DCC.useConsumable(\'' + it.id + '\')">Use</button>'
+        : '');
+    var html = '<details class="card item-card"' + (open ? ' open' : '') + ' ontoggle="DCC.setItemOpen(\'' + it.id + '\',this.open)">'
+      + '<summary><span class="item-summary-text">' + esc(R.itemSummaryLabel(it)) + ' <span class="hint">' + esc(R.itemMetaText(it)) + '</span></span>' + actionBtn + '</summary>'
       + '<label>Effect / notes <textarea rows="3" onchange="DCC.setItemEffect(\'' + it.id + '\',this.value)">' + esc(it.effect || '') + '</textarea></label>'
-      + '<p class="hint">' + esc(meta) + '</p>'
       + '<div class="row"><label>Name <input type="text" value="' + esc(it.name) + '" onchange="DCC.renameItem(\'' + it.id + '\',this.value)"></label>'
       + '<label>Category <select onchange="DCC.setItemKind(\'' + it.id + '\',this.value)">'
       + kindOpts.map(function (k) { return '<option value="' + k[0] + '"' + (it.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>'
@@ -1962,18 +1974,12 @@
         ? '<label>Qty <input type="number" min="1" value="' + getQty(it) + '" onchange="DCC.setItemUseField(\'' + it.id + '\',\'qty\',this.value)"></label>'
         : '')
       + (it.kind === 'consumable' ? consumableUseFieldsHtml(it) : '')
-      + (it.kind === 'gear'
-        ? (it.equipped
-          ? '<button type="button" onclick="DCC.setEquipped(\'' + it.id + '\',false)">Unequip</button>'
-          : '<button type="button" onclick="DCC.setEquipped(\'' + it.id + '\',true)">Equip</button>')
-        : '')
-      + (it.kind === 'consumable' ? '<button type="button" onclick="DCC.useConsumable(\'' + it.id + '\')">Use</button>' : '')
       + '<button type="button" onclick="DCC.delItem(\'' + it.id + '\')">Delete</button></div>';
     if (lib) html += '<div class="rulebook"><strong>Rulebook:</strong> ' + esc(lib.effect || '') + (lib.source ? ' — ' + esc(lib.source) : '') + (lib.source_book_page ? ' (p.' + lib.source_book_page + ')' : '') + '</div>';
     html += '<p><strong>Bonuses (apply only while equipped, up to 5):</strong></p>'
       + (it.bonuses || []).map(function (b, bi) { return bonusRowHtml(it, bi); }).join('')
       + ((it.bonuses || []).length < 5 ? '<button type="button" onclick="DCC.addBonus(\'' + it.id + '\')">Add bonus</button>' : '')
-      + '</div>';
+      + '</details>';
     return html;
   }
   var invKindFilter = 'all';
@@ -2214,11 +2220,7 @@
   function fitAllTextareas() {
     Array.prototype.forEach.call(document.querySelectorAll('textarea'), fitTextarea);
   }
-  function getQty(it) {
-    if (!it || (it.kind !== 'consumable' && it.kind !== 'material')) return 1;
-    var q = it.use ? num(it.use.qty, 1) : 1;
-    return Math.max(1, q);
-  }
+  function getQty(it) { return R.itemQty(it); }
   function pruneHotlistRefs() {
     var before = state.hotlist.length;
     state.hotlist = (state.hotlist || []).filter(function (x) {
@@ -3047,6 +3049,14 @@
       if (open) state.cardOpen[id] = true; else delete state.cardOpen[id];
       saveSoon();
     },
+    setItemOpen: function (id, open) {
+      // Inventory cards (?v=57): collapsed by default, same pattern as
+      // the skill/spell cards. Separate map from cardOpen so an item
+      // id can never alias a card id. No re-render (see setCardOpen).
+      state.itemOpen = state.itemOpen || {};
+      if (open) state.itemOpen[id] = true; else delete state.itemOpen[id];
+      saveSoon();
+    },
     levelDelta: function (delta) {
       state.level = Math.max(1, Math.min(250, state.level + delta));
       saveSoon(); renderAll();
@@ -3176,6 +3186,7 @@
       var doomed = state.items.find(function (i) { return i.id === id; });
       if (doomed && doomed.equipped) clearActiveLoadout();
       state.items = state.items.filter(function (i) { return i.id !== id; });
+      if (state.itemOpen) delete state.itemOpen[id];
       syncGearGrants(); saveSoon(); renderAll();
     },
     renameItem: function (id, value) {
@@ -3697,7 +3708,7 @@
    * sync*, migrate*, sanitizeIds, blankState, addLootItem — the last
    * is how cloud.js applies an incoming loot box, not a user action). */
   ['setOwnBase', 'setBaseTotal', 'setOwnEnh', 'levelDelta', 'floorDelta', 'killDelta',
-    'setRank', 'delCard', 'toggleUsed', 'setCardStat', 'setCardEffect', 'setCardCheck', 'setCardOpen',
+    'setRank', 'delCard', 'toggleUsed', 'setCardStat', 'setCardEffect', 'setCardCheck', 'setCardOpen', 'setItemOpen',
     'renameCard', 'addBonus', 'delBonus', 'setBonusAmount', 'setBonusKind', 'setBonusSkill', 'setBonusStat', 'setBonusType',
     'pickBonusSkill', 'setSplit', 'delItem', 'renameItem', 'setItemKind', 'setItemSlot', 'setItemSubtype', 'setItemUseField', 'setItemEffect',
     'setEquipped', 'equipIntoPlacement', 'equipFirstFree', 'delAttack', 'useConsumable', 'clearPendingDamage', 'rollPendingDamage',

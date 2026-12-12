@@ -176,6 +176,34 @@
     return Math.max(0, Math.min(maxMana, v));
   }
 
+  /* Inventory card summary (?v=57, Antony 2026-12-11): item cards
+   * collapse like the skill/spell cards, so the always-visible summary
+   * line carries everything needed to scan the inventory — name, qty
+   * for consumable/material, the EQUIPPED (placement) badge, and the
+   * kind · slot/subtype meta. Pure text composition; the caller
+   * escapes it. itemKindLabel/itemQty are the single source for the
+   * label and quantity rules app.js used to keep locally. */
+  function itemKindLabel(kind) {
+    return kind === 'gear' ? 'Gear' : kind === 'consumable' ? 'Consumable' : kind === 'coupon' ? 'Coupon' : 'Material/Misc';
+  }
+  function itemQty(it) {
+    if (!it || (it.kind !== 'consumable' && it.kind !== 'material')) return 1;
+    var q = it.use ? parseInt(it.use.qty, 10) : 1;
+    return Math.max(1, isNaN(q) ? 1 : q);
+  }
+  function itemMetaText(it) {
+    return itemKindLabel(it.kind)
+      + (it.kind === 'gear' && it.slot ? ' · ' + it.slot : '')
+      + (it.kind === 'gear' && !it.slot ? ' · No slot assigned' : '')
+      + (it.kind === 'consumable' && it.subtype ? ' · ' + it.subtype : '')
+      + ((it.kind === 'coupon' || it.kind === 'material') && it.subtype ? ' · ' + it.subtype : '');
+  }
+  function itemSummaryLabel(it) {
+    return it.name
+      + ((it.kind === 'consumable' || it.kind === 'material') ? ' ×' + itemQty(it) : '')
+      + (it.equipped ? ' — EQUIPPED' + (it.placement ? ' (' + it.placement + ')' : '') : '');
+  }
+
   function evadeString(dexMod, evadeDiceCount, buffs, gear) {
     var total = dexMod + buffs + gear;
     var dice = evadeDiceCount > 0 ? evadeDiceCount + 'd4' : '';
@@ -1481,6 +1509,7 @@
     strFactorFor: strFactorFor, aspectStr: aspectStr,
     scaledManaCost: scaledManaCost,
     spendMana: spendMana, clampManaInput: clampManaInput,
+    itemKindLabel: itemKindLabel, itemQty: itemQty, itemMetaText: itemMetaText, itemSummaryLabel: itemSummaryLabel,
     ownEnhForTotal: ownEnhForTotal,
     statCapFor: statCapFor, statBank: statBank,
     maxHpSlots: maxHpSlots, totalHp: totalHp, maxMana: maxMana,

@@ -196,6 +196,16 @@ body.dead-lock #cloud-save-as-new-btn { pointer-events:auto; opacity:1; }
 #mana-text input { width:4em; text-align:center; font:inherit; color:var(--text); background:#0a0a0a; border:1px solid var(--teal); border-radius:4px; padding:0 2px; }
 details.card summary { cursor:pointer; font-weight:bold; font-size:1.05rem; margin-bottom:2px; }
 details.card summary::-webkit-details-marker { color:var(--teal); }
+/* Inventory cards (?v=57): collapsed by default; the summary row
+ * carries the scan line plus the Use/Equip button, pushed right so
+ * the buttons form a column down the list. The flex summary drops
+ * the native disclosure marker, so a ::before triangle stands in
+ * for it, teal like the skill/spell card marker above. */
+details.item-card summary { display:flex; align-items:center; gap:8px; }
+details.item-card summary::before { content:'▶'; color:var(--teal); font-size:.8em; }
+details.item-card[open] summary::before { content:'▼'; }
+details.item-card summary .item-summary-text { flex:1; min-width:0; }
+details.item-card summary .hint { font-weight:normal; font-size:.85rem; }
 
 /* ---- Condensed kill marks (2026-11-03): every 5 combine into one big shining mark ---- */
 .mark-big { font-size:1.35em; }
